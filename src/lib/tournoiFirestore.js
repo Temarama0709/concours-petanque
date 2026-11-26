@@ -2,7 +2,9 @@ import { collection, doc, onSnapshot, serverTimestamp, updateDoc, writeBatch } f
 import { db } from "../utils/firebase.js";
 import { STATUTS } from "./tournoi.js";
 
-// tournois/{concoursId} : { statut, format, nbTerrains, pointsGagnants, equipes: [...], poules: [...] }
+// tournois/{concoursId} : { statut, format, nbTerrains, pointsGagnants, equipes: [...], poules: [...],
+//   et selon la formule : melee, joueurs: [...], tailleEquipe, nbParties, auTemps, dureeMinutes, chrono }
+// format : "poules" | "elimination" | "parties" (X parties, gagnant contre gagnant) | "melee" (mêlée-démêlée)
 // tournois/{concoursId}/parties/{id} : une partie (voir lib/tournoi.js) + uidA / uidB / saisiePar
 
 export const refTournoi = (concoursId) => doc(db, "tournois", concoursId);
@@ -40,15 +42,16 @@ function ajouterParties(batch, concoursId, parties, equipesParId) {
 }
 
 // Tirage : enregistre les équipes (numérotées), les poules et les premières parties
-export async function enregistrerTirage(concoursId, { format, nbTerrains, pointsGagnants, equipes, poules, parties }) {
+export async function enregistrerTirage(concoursId, { format, nbTerrains, pointsGagnants, equipes, poules, parties, ...options }) {
   const batch = writeBatch(db);
   batch.set(refTournoi(concoursId), {
-    statut: format === "poules" ? "poules" : "finale",
+    statut: format === "poules" ? "poules" : format === "elimination" ? "finale" : "parties",
     format,
     nbTerrains,
     pointsGagnants,
     equipes,
     poules: poules || [],
+    ...options,
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp()
   });
@@ -63,6 +66,19 @@ export async function creerParties(concoursId, tournoi, parties, champsTournoi =
   if (champsTournoi) batch.update(refTournoi(concoursId), { ...champsTournoi, updatedAt: serverTimestamp() });
   await batch.commit();
 }
+
+// Partie suivante (concours en parties ou mêlée) : nouvelles équipes éventuelles + parties
+export async function tirerPartieSuivante(concoursId, tournoi, nouvellesEquipes, parties) {
+  const equipes = [...tournoi.equipes, ...nouvellesEquipes];
+  const batch = writeBatch(db);
+  ajouterParties(batch, concoursId, parties, Object.fromEntries(equipes.map((e) => [e.id, e])));
+  batch.update(refTournoi(concoursId), { ...(nouvellesEquipes.length ? { equipes } : {}), chrono: null, updatedAt: serverTimestamp() });
+  await batch.commit();
+}
+
+// Chrono d'une partie au temps : heure de départ (ms)
+export const demarrerChrono = (concoursId, tour) =>
+  updateDoc(refTournoi(concoursId), { chrono: { tour, debut: Date.now() }, updatedAt: serverTimestamp() });
 
 export async function attribuerTerrains(concoursId, attributions) {
   if (!attributions.length) return;

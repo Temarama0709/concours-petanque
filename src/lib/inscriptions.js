@@ -124,3 +124,29 @@ export async function annulerMonInscription(ins) {
   }
   return batch.commit();
 }
+
+// Extraction des inscriptions d'un concours pour Excel (CSV ; séparateur point-virgule, BOM pour les accents)
+export function exporterInscriptions(concours, inscriptions) {
+  const libelles = { en_attente: "En attente", validee: "Validée", refusee: "Refusée" };
+  const nbJoueurs = Math.max(1, ...inscriptions.map((i) => i.joueurs.length));
+  const cellule = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const date = (ts) => (ts?.toDate ? ts.toDate().toLocaleString("fr-FR") : "");
+  const lignes = [
+    ["N°", ...Array.from({ length: nbJoueurs }, (_, k) => `Joueur ${k + 1}`), "Club", "Téléphone", "E-mail", "Statut", "Présente", "Inscrite le", "Origine"],
+    ...inscriptions.map((i, n) => [
+      n + 1,
+      ...Array.from({ length: nbJoueurs }, (_, k) => i.joueurs[k] || ""),
+      i.club, i.telephone, i.email,
+      libelles[statutDe(i)],
+      i.presente ? "oui" : "",
+      date(i.createdAt),
+      i.surPlace ? "Ajoutée par l'organisateur" : i.uid ? "En ligne (compte)" : "En ligne"
+    ])
+  ];
+  const blob = new Blob(["\ufeff" + lignes.map((r) => r.map(cellule).join(";")).join("\r\n")], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `inscriptions-${concours.date}-${(concours.ville || concours.title).replace(/[^\w-]+/g, "-").toLowerCase()}.csv`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}

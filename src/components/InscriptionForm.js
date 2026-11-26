@@ -8,7 +8,8 @@ import { EMAIL_VALIDE, joueursParEquipe } from "../lib/formats.js";
 // Inscription d'une équipe à un concours. L'organisateur est prévenu par
 // e-mail (fonction notifierInscription côté serveur).
 export default function InscriptionForm({ concours, user, clubParDefaut = "", onTermine }) {
-  const nb = joueursParEquipe(concours.format);
+  // Mêlée : chacun s'inscrit seul, les équipes sont tirées au sort
+  const nb = concours.melee ? 1 : joueursParEquipe(concours.format);
   const [joueurs, setJoueurs] = useState(Array(nb).fill(""));
   const [club, setClub] = useState(clubParDefaut);
   const [telephone, setTelephone] = useState("");
@@ -68,6 +69,11 @@ export default function InscriptionForm({ concours, user, clubParDefaut = "", on
       <p className="text-xs bg-fond rounded-[10px] px-3 py-2">
         Chaque inscription est <b>validée par l'organisateur</b> : vous serez prévenu dès qu'elle l'est.
       </p>
+      {concours.melee && (
+        <p className="text-xs bg-jaune-clair rounded-[10px] px-3 py-2">
+          <b>Concours à la mêlée</b> : inscrivez-vous seul, les équipes sont tirées au sort le jour du concours.
+        </p>
+      )}
       {joueurs.map((nom, i) => (
         <Input
           key={i}

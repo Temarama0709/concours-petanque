@@ -138,6 +138,21 @@ async function remplir() {
       uid: i < 4 ? joueurs[i] : null, statut: i === 3 ? "en_attente" : "validee", createdAt: new Date(Date.now() + i)
     });
   }
+  // Concours à la mêlée géré par orga : 11 joueurs inscrits seuls, validés et présents
+  await ecrire("concours/demo4", {
+    title: "Mêlée du jeudi", date: dans(0), lieu: "Boulodrome des Fins", ville: "Annecy", cp: "74000", type: "ouvert",
+    format: "Doublette Senior", prix: 5, valide: true, inscriptions: true, melee: true, source: "contributeur", auteur: orga, createdAt: new Date()
+  });
+  await ecrire("contacts/demo4", { email: "orga@test.fr", createdAt: new Date() });
+  const melees = ["Anne", "Bruno", "Carla", "David", "Emma", "Farid", "Gina", "Hervé", "Inès", "Jules", "Karim"];
+  for (let i = 0; i < melees.length; i++) {
+    await ecrire(`inscriptions/demo-mel${i + 1}`, {
+      concoursId: "demo4", joueurs: [`${melees[i]} Martin`], club: "", telephone: "06 10 00 00 0" + (i % 10), email: "",
+      uid: i < 2 ? joueurs[i + 2] : null, statut: "validee", presente: true, createdAt: new Date(Date.now() + i)
+    });
+  }
+  await ecrire("compteurs/demo4", { inscrites: melees.length });
+
   // joueur4 attend la validation de l'organisateur ; le concours est limité à 16 équipes
   await ecrire("compteurs/demo1", { inscrites: equipes.length });
 }

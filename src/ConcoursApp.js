@@ -100,6 +100,7 @@ function ConcoursApp() {
   const [clubOrga, setClubOrga] = useState({ ...AFFILIATION_VIDE, affilie: true });
   const [filtreMonClub, setFiltreMonClub] = useState(false);
   const [jeSuisOrganisateur, setJeSuisOrganisateur] = useState(true);
+  const [melee, setMelee] = useState(false);
   const compteurs = useCompteurs();
   const clubs = useClubs();
   const [showForm, setShowForm] = useState(false);
@@ -408,6 +409,7 @@ function ConcoursApp() {
         ...(email ? { inscriptions: true } : {}),
         ...(jeSuisOrganisateur ? {} : { parOrganisateur: false }),
         ...(jeSuisOrganisateur && maxEquipes ? { maxEquipes } : {}),
+        ...(melee ? { melee: true } : {}),
         createdAt: serverTimestamp()
       });
       // L'e-mail reste privé : document séparé, lisible seulement par les admins et le serveur
@@ -423,6 +425,7 @@ function ConcoursApp() {
       }
       await batch.commit();
       setFormData(EMPTY_FORM);
+      setMelee(false);
       choisirAffiche(null);
       setShowForm(false);
       setFormError("");
@@ -637,6 +640,15 @@ function ConcoursApp() {
                 <option key={f} value={f}>{FORMAT_LABELS[f]}</option>
               ))}
             </select>
+            {!formData.format.startsWith("Tete a tete") && (
+              <label className="flex items-start gap-2 rounded-[10px] bg-fond px-3 py-2 text-sm cursor-pointer">
+                <input type="checkbox" className="mt-0.5 w-5 h-5 accent-navy" checked={melee} onChange={(e) => setMelee(e.target.checked)} />
+                <span>
+                  <b>Concours à la mêlée</b>
+                  <span className="block text-ardoise">Chacun s'inscrit seul, les équipes sont tirées au sort le jour du concours.</span>
+                </span>
+              </label>
+            )}
             <Input
               type="number"
               min="0"
@@ -789,7 +801,7 @@ function ConcoursApp() {
                   <div className="flex-1 min-w-0 space-y-0.5">
                     <p className="font-bold truncate">{concours.ville}</p>
                     <p className="text-[13px] text-ardoise truncate">
-                      {[bloc.jour, FORMAT_LABELS[concours.format] || concours.format, concours.clubNom || concours.lieu].filter(Boolean).join(" · ")}
+                      {[bloc.jour, `${FORMAT_LABELS[concours.format] || concours.format}${concours.melee ? " à la mêlée" : ""}`, concours.clubNom || concours.lieu].filter(Boolean).join(" · ")}
                     </p>
                     <BadgeType type={concours.type} />
                     {concours.inscriptions && estComplet(concours, compteurs) && (
@@ -861,7 +873,7 @@ function ConcoursApp() {
               <li className="flex gap-3"><IconCalendar className="shrink-0 text-ardoise" /><span className="capitalize">{formatLong(selectedConcours.date)}</span></li>
               <li className="flex gap-3"><IconPin className="shrink-0 text-ardoise" /><span>{selectedConcours.lieu}, {selectedConcours.cp} {selectedConcours.ville}</span></li>
               {selectedConcours.format && (
-                <li className="flex gap-3"><IconTag className="shrink-0 text-ardoise" /><span>{FORMAT_LABELS[selectedConcours.format] || selectedConcours.format}</span></li>
+                <li className="flex gap-3"><IconTag className="shrink-0 text-ardoise" /><span>{FORMAT_LABELS[selectedConcours.format] || selectedConcours.format}{selectedConcours.melee && " · à la mêlée"}</span></li>
               )}
               {selectedConcours.clubNom && (
                 <li className="flex gap-3"><IconBoule className="shrink-0 text-ardoise" /><span>Organisé par <b>{selectedConcours.clubNom}</b></span></li>
@@ -873,7 +885,7 @@ function ConcoursApp() {
             <AfficheConcours concours={selectedConcours} />
             {selectedConcours.inscriptions && selectedConcours.maxEquipes > 0 && (
               <p className="text-sm font-bold">
-                {compteurs[selectedConcours.id] || 0} / {selectedConcours.maxEquipes} équipes inscrites
+                {compteurs[selectedConcours.id] || 0} / {selectedConcours.maxEquipes} {selectedConcours.melee ? "joueurs inscrits" : "équipes inscrites"}
               </p>
             )}
             {selectedConcours.parOrganisateur === false && !(selectedConcours.organisateurs || []).length && (

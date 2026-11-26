@@ -63,14 +63,28 @@ export default function OrganisationConcours({ concours, inscrites, user, isAdmi
       <h3 className="text-[15px] font-black uppercase tracking-wider">Organisation</h3>
       <form onSubmit={enregistrerMax} className="flex items-end gap-2">
         <label className="flex-1 text-sm font-bold space-y-1">
-          <span className="block">Nombre maximum d'équipes</span>
+          <span className="block">{concours.melee ? "Nombre maximum de joueurs" : "Nombre maximum d'équipes"}</span>
           <Input type="number" min="1" max="1024" inputMode="numeric" placeholder="Illimité" value={max} onChange={(e) => setMax(e.target.value)} />
         </label>
         <Button type="submit" size="sm" variant="navy">Enregistrer</Button>
       </form>
       <p className="text-sm text-ardoise">
-        {inscrites} équipe{inscrites > 1 ? "s" : ""} inscrite{inscrites > 1 ? "s" : ""}{concours.maxEquipes ? ` sur ${concours.maxEquipes}` : ""}.
+        {inscrites} {concours.melee ? "joueur" : "équipe"}{inscrites > 1 ? "s" : ""} inscrit{concours.melee ? "" : "e"}{inscrites > 1 ? "s" : ""}{concours.maxEquipes ? ` sur ${concours.maxEquipes}` : ""}.
       </p>
+      {!(concours.format || "").startsWith("Tete a tete") && (
+        <label className="flex items-start gap-2 text-sm">
+          <input
+            type="checkbox"
+            className="mt-0.5 w-5 h-5 accent-navy"
+            checked={!!concours.melee}
+            onChange={(e) => {
+              if (inscrites > 0 && !window.confirm("Des inscriptions existent déjà. Changer la formule ? Les inscriptions déjà faites restent telles quelles.")) return;
+              updateDoc(doc(db, "concours", concours.id), { melee: e.target.checked }).catch(() => setMessage("Modification refusée."));
+            }}
+          />
+          <span><b>Concours à la mêlée</b> : chacun s'inscrit seul, les équipes sont tirées au sort.</span>
+        </label>
+      )}
 
       {!concours.inscriptions && (
         <div className="rounded-[10px] bg-fond p-3 space-y-2">

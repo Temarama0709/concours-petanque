@@ -30,7 +30,7 @@ service cloud.firestore {
 
     // Formats : doit rester identique à src/lib/formats.js
     function isValidConcours(d) {
-      return d.keys().hasOnly(['title', 'date', 'lieu', 'type', 'format', 'prix', 'ville', 'cp', 'clubId', 'clubNom', 'valide', 'source', 'auteur', 'parOrganisateur', 'organisateurs', 'maxEquipes', 'affiche', 'inscriptions', 'createdAt'])
+      return d.keys().hasOnly(['title', 'date', 'lieu', 'type', 'format', 'prix', 'ville', 'cp', 'clubId', 'clubNom', 'valide', 'source', 'auteur', 'parOrganisateur', 'organisateurs', 'maxEquipes', 'melee', 'affiche', 'inscriptions', 'createdAt'])
         && d.get('parOrganisateur', true) is bool
         && (d.get('parOrganisateur', true) == true || d.get('inscriptions', false) == false || d.get('organisateurs', []).size() > 0)
         && d.get('organisateurs', []) is list && d.get('organisateurs', []).size() <= 10
@@ -38,6 +38,7 @@ service cloud.firestore {
         && d.get('clubId', '') is string && d.get('clubId', '').size() <= 40
         && d.get('clubNom', '') is string && d.get('clubNom', '').size() <= 80
         && d.get('affiche', false) is bool
+        && d.get('melee', false) is bool
         && d.get('inscriptions', false) is bool
         && d.title is string && d.title.size() > 0 && d.title.size() <= 120
         && d.lieu is string && d.lieu.size() > 0 && d.lieu.size() <= 200
@@ -102,7 +103,8 @@ service cloud.firestore {
       // L'admin modifie tout ; un organisateur peut changer la limite d'équipes et ouvrir les inscriptions
       allow update: if isAdmin()
         || (estAuteur(id)
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['maxEquipes', 'inscriptions'])
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['maxEquipes', 'inscriptions', 'melee'])
+            && request.resource.data.get('melee', false) is bool
             && request.resource.data.get('maxEquipes', 0) is int
             && request.resource.data.get('maxEquipes', 0) >= 0 && request.resource.data.get('maxEquipes', 0) <= 1024
             && request.resource.data.get('inscriptions', false) is bool);
@@ -283,8 +285,8 @@ service cloud.firestore {
     match /tournois/{concoursId} {
       allow read: if true;
       allow create, update: if (isAdmin() || estAuteur(concoursId))
-        && request.resource.data.statut in ['poules', 'finale', 'termine']
-        && request.resource.data.format in ['poules', 'elimination']
+        && request.resource.data.statut in ['poules', 'finale', 'parties', 'termine']
+        && request.resource.data.format in ['poules', 'elimination', 'parties', 'melee']
         && request.resource.data.equipes is list
         && request.resource.data.nbTerrains is int
         && request.resource.data.pointsGagnants in [11, 13];

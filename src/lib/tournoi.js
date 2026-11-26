@@ -226,7 +226,189 @@ export function attributionTerrains(parties, nbTerrains) {
   return enAttente.slice(0, libres.length).map((p, i) => ({ id: p.id, terrain: libres[i] }));
 }
 
-// Score valide : entiers différents, le gagnant atteint le score de fin de partie
-export function scoreValide(a, b, pointsGagnants = 13) {
-  return Number.isInteger(a) && Number.isInteger(b) && a >= 0 && b >= 0 && a !== b && Math.max(a, b) === pointsGagnants;
+// Score valide : entiers différents, le gagnant atteint le score de fin de partie.
+// Partie au temps : la partie s'arrête au temps, le gagnant peut avoir moins de points.
+export function scoreValide(a, b, pointsGagnants = 13, auTemps = false) {
+  return Number.isInteger(a) && Number.isInteger(b) && a >= 0 && b >= 0 && a !== b
+    && (auTemps ? Math.max(a, b) <= pointsGagnants : Math.max(a, b) === pointsGagnants);
+}
+
+// ---------------------------------------------------------------------------
+// Concours en parties (« au temps », nombre de parties fixé) et mêlée.
+// Les parties ont phase: "partie", tour = numéro de la partie (1, 2, 3…).
+// Exempt (nombre impair d'équipes) : partie gagnée, 13 à 7 (11 à 5 en 11 points).
+// ---------------------------------------------------------------------------
+
+export const scoreExempt = (pointsGagnants = 13) => [pointsGagnants, pointsGagnants - 6];
+
+const ligneVide = (id) => ({ id, victoires: 0, joues: 0, pour: 0, contre: 0, exempts: 0, adversaires: new Set() });
+const trierLignes = (lignes) =>
+  lignes
+    .map((l) => ({ ...l, diff: l.pour - l.contre }))
+    .sort((x, y) => y.victoires - x.victoires || y.diff - x.diff || y.pour - x.pour);
+
+// Classement des équipes : victoires, puis différence de points (goal-average), puis points marqués
+export function classementParties(idsEquipes, parties) {
+  const stats = new Map(idsEquipes.map((id) => [id, ligneVide(id)]));
+  for (const p of parties) {
+    if (p.phase !== "partie" || p.statut !== STATUTS.VALIDEE) continue;
+    const a = stats.get(p.equipeA);
+    if (!a) continue;
+    a.joues++;
+    a.pour += p.scoreA || 0;
+    a.contre += p.scoreB || 0;
+    if (p.equipeB == null) {
+      a.victoires++;
+      a.exempts++;
+      continue;
+    }
+    const b = stats.get(p.equipeB);
+    if (!b) continue;
+    b.joues++;
+    b.pour += p.scoreB;
+    b.contre += p.scoreA;
+    a.adversaires.add(p.equipeB);
+    b.adversaires.add(p.equipeA);
+    if (p.scoreA > p.scoreB) a.victoires++; else b.victoires++;
+  }
+  return trierLignes([...stats.values()]);
+}
+
+const partieDuTour = (tour, ordre, equipeA, equipeB, pointsGagnants) => {
+  const [sa, sb] = scoreExempt(pointsGagnants);
+  return partie({
+    phase: "partie", poule: null, tour, ordre, libelle: `Partie ${tour}`, equipeA, equipeB,
+    ...(equipeB == null ? { statut: STATUTS.VALIDEE, scoreA: sa, scoreB: sb } : {})
+  });
+};
+
+// 1re partie : tirage au sort intégral
+export function premierePartie(idsEquipes, pointsGagnants = 13, aleatoire = Math.random) {
+  const t = melanger(idsEquipes, aleatoire);
+  const parties = [];
+  for (let i = 0; i < t.length; i += 2) parties.push(partieDuTour(1, i / 2 + 1, t[i], t[i + 1] ?? null, pointsGagnants));
+  return parties;
+}
+
+// Parties suivantes : gagnant contre gagnant. Les équipes sont rangées par classement
+// et rencontrent une équipe du même nombre de victoires qu'elles n'ont pas encore jouée.
+// L'exempt va à l'équipe la moins bien classée qui ne l'a pas encore été.
+export function partieGagnantGagnant(classement, tour, pointsGagnants = 13) {
+  let reste = [...classement];
+  const paires = [];
+  if (reste.length % 2) {
+    const k = [...reste].reverse().findIndex((l) => l.exempts === 0);
+    const idx = k < 0 ? reste.length - 1 : reste.length - 1 - k;
+    paires.push([reste[idx].id, null]);
+    reste = reste.filter((_, i) => i !== idx);
+  }
+  const jouees = [];
+  while (reste.length) {
+    const a = reste.shift();
+    const dejaJoue = (l) => a.adversaires.has(l.id);
+    let k = reste.findIndex((l) => l.victoires === a.victoires && !dejaJoue(l));
+    if (k < 0) k = reste.findIndex((l) => !dejaJoue(l));
+    if (k < 0) k = 0;
+    jouees.push([a.id, reste[k].id]);
+    reste = reste.filter((_, i) => i !== k);
+  }
+  return [...jouees, ...paires].map(([x, y], i) => partieDuTour(tour, i + 1, x, y, pointsGagnants));
+}
+
+// --- Mêlée : les joueurs s'inscrivent seuls, les équipes sont tirées au sort ---
+
+// Tailles des équipes pour n joueurs : doublettes (+ 1 triplette si impair) ou
+// triplettes (+ 1 ou 2 doublettes pour le reste)
+export function taillesMelee(n, taille) {
+  if (n < 2) return [];
+  if (taille === 2) {
+    const t = Array(Math.floor(n / 2)).fill(2);
+    if (n % 2) t[0] = 3;
+    return t;
+  }
+  const q = Math.floor(n / 3);
+  const r = n % 3;
+  if (r === 0) return Array(q).fill(3);
+  if (r === 2) return [...Array(q).fill(3), 2];
+  return [...Array(q - 1).fill(3), 2, 2];
+}
+
+const clePaire = (a, b) => (a < b ? `${a}|${b}` : `${b}|${a}`);
+
+// Historique d'une mêlée : combien de fois deux joueurs ont joué ensemble, et exempts de chacun
+export function historiqueMelee(equipes, parties) {
+  const partenaires = new Map();
+  const exempts = new Map();
+  const parId = Object.fromEntries(equipes.map((e) => [e.id, e]));
+  for (const e of equipes) {
+    const j = e.joueurs || [];
+    for (let i = 0; i < j.length; i++) for (let k = i + 1; k < j.length; k++) {
+      const c = clePaire(j[i], j[k]);
+      partenaires.set(c, (partenaires.get(c) || 0) + 1);
+    }
+  }
+  for (const p of parties) {
+    if (p.phase === "partie" && p.equipeB == null) for (const j of parId[p.equipeA]?.joueurs || []) exempts.set(j, (exempts.get(j) || 0) + 1);
+  }
+  return { partenaires, exempts };
+}
+
+// Tire les équipes d'une mêlée en évitant de reformer les mêmes équipes et de donner
+// l'exempt aux mêmes joueurs. Renvoie des listes d'identifiants de joueurs ; s'il y a un
+// nombre impair d'équipes, la dernière est exempte.
+export function tirerEquipesMelee(idsJoueurs, taille, historique = { partenaires: new Map(), exempts: new Map() }, aleatoire = Math.random, essais = 80) {
+  const tailles = taillesMelee(idsJoueurs.length, taille);
+  let meilleur = null;
+  for (let essai = 0; essai < essais; essai++) {
+    const m = melanger(idsJoueurs, aleatoire);
+    const equipes = [];
+    let pos = 0;
+    for (const t of melanger(tailles, aleatoire)) {
+      equipes.push(m.slice(pos, pos + t));
+      pos += t;
+    }
+    let penalite = 0;
+    for (const e of equipes) for (let i = 0; i < e.length; i++) for (let k = i + 1; k < e.length; k++) {
+      penalite += 10 * (historique.partenaires.get(clePaire(e[i], e[k])) || 0);
+    }
+    if (equipes.length % 2) penalite += 5 * equipes[equipes.length - 1].reduce((s, j) => s + (historique.exempts.get(j) || 0), 0);
+    if (!meilleur || penalite < meilleur.penalite) meilleur = { equipes, penalite };
+    if (penalite === 0) break;
+  }
+  return meilleur ? meilleur.equipes : [];
+}
+
+// Parties d'une mêlée : les équipes (dans l'ordre du tirage) se rencontrent deux à deux
+export function partiesMelee(idsEquipes, tour, pointsGagnants = 13) {
+  const parties = [];
+  for (let i = 0; i < idsEquipes.length; i += 2) parties.push(partieDuTour(tour, i / 2 + 1, idsEquipes[i], idsEquipes[i + 1] ?? null, pointsGagnants));
+  return parties;
+}
+
+// Classement individuel d'une mêlée : chaque joueur prend les résultats de son équipe
+export function classementJoueurs(idsJoueurs, equipes, parties) {
+  const parEquipe = new Map(classementParties(equipes.map((e) => e.id), parties).map((l) => [l.id, l]));
+  const stats = new Map(idsJoueurs.map((id) => [id, ligneVide(id)]));
+  for (const e of equipes) {
+    const l = parEquipe.get(e.id);
+    if (!l || !l.joues) continue;
+    for (const j of e.joueurs || []) {
+      const s = stats.get(j);
+      if (!s) continue;
+      s.victoires += l.victoires;
+      s.joues += l.joues;
+      s.pour += l.pour;
+      s.contre += l.contre;
+      s.exempts += l.exempts;
+    }
+  }
+  return trierLignes([...stats.values()]);
+}
+
+// Dernière partie tirée et si elle est terminée
+export function etatParties(parties) {
+  const ps = parties.filter((p) => p.phase === "partie");
+  const tour = ps.length ? Math.max(...ps.map((p) => p.tour)) : 0;
+  const duTourCourant = ps.filter((p) => p.tour === tour);
+  return { tour, termine: duTourCourant.length > 0 && duTourCourant.every((p) => p.statut === STATUTS.VALIDEE) };
 }

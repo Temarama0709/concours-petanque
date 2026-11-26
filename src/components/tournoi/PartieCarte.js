@@ -9,7 +9,7 @@ const BADGES = {
   [STATUTS.VALIDEE]: ["Terminée", "bg-navy text-white"]
 };
 
-function SaisieScore({ nomA, nomB, initialA, initialB, pointsGagnants, libelle, onValider, onAnnuler }) {
+function SaisieScore({ nomA, nomB, initialA, initialB, pointsGagnants, auTemps, libelle, onValider, onAnnuler }) {
   const [a, setA] = useState(initialA ?? "");
   const [b, setB] = useState(initialB ?? "");
   const [erreur, setErreur] = useState("");
@@ -19,8 +19,10 @@ function SaisieScore({ nomA, nomB, initialA, initialB, pointsGagnants, libelle, 
     e.preventDefault();
     const na = Number(a);
     const nb = Number(b);
-    if (!scoreValide(na, nb, pointsGagnants)) {
-      setErreur(`Score invalide : l'équipe gagnante doit avoir ${pointsGagnants} points.`);
+    if (!scoreValide(na, nb, pointsGagnants, auTemps)) {
+      setErreur(auTemps
+        ? `Score invalide : deux scores différents, ${pointsGagnants} points au plus.`
+        : `Score invalide : l'équipe gagnante doit avoir ${pointsGagnants} points.`);
       return;
     }
     setErreur("");
@@ -52,14 +54,14 @@ function SaisieScore({ nomA, nomB, initialA, initialB, pointsGagnants, libelle, 
 }
 
 // mode : "public" | "orga" ; monCamp : "A" | "B" | null (équipe de la personne connectée)
-export default function PartieCarte({ concoursId, partie, nom, mode = "public", monCamp = null, nbTerrains = 0, pointsGagnants = 13 }) {
+export default function PartieCarte({ concoursId, partie, nom, mode = "public", monCamp = null, nbTerrains = 0, pointsGagnants = 13, auTemps = false }) {
   const [edition, setEdition] = useState(false);
   const p = partie;
   const exempt = p.equipeB == null;
   const [badge, styleBadge] = BADGES[p.statut] || BADGES[STATUTS.A_JOUER];
   const gagneA = p.statut === STATUTS.VALIDEE && !exempt && p.scoreA > p.scoreB;
   const gagneB = p.statut === STATUTS.VALIDEE && !exempt && p.scoreB > p.scoreA;
-  const afficheScore = p.scoreA != null && (p.statut !== STATUTS.A_JOUER);
+  const afficheScore = !exempt && p.scoreA != null && p.statut !== STATUTS.A_JOUER;
   const nomA = nom(p.equipeA);
   const nomB = exempt ? "Exempt" : nom(p.equipeB);
 
@@ -80,6 +82,7 @@ export default function PartieCarte({ concoursId, partie, nom, mode = "public", 
         initialA={p.scoreA}
         initialB={p.scoreB}
         pointsGagnants={pointsGagnants}
+        auTemps={auTemps}
         libelle="Valider le score"
         onValider={async (a, b) => {
           await scoreOrganisateur(concoursId, p.id, a, b);
@@ -137,6 +140,7 @@ export default function PartieCarte({ concoursId, partie, nom, mode = "public", 
           initialA={p.scoreA}
           initialB={p.scoreB}
           pointsGagnants={pointsGagnants}
+          auTemps={auTemps}
           libelle="Envoyer le score"
           onValider={async (a, b) => {
             await proposerScore(concoursId, p, monCamp, a, b);
@@ -155,7 +159,7 @@ export default function PartieCarte({ concoursId, partie, nom, mode = "public", 
           {p.libelle}{p.poule ? ` · Poule ${p.poule}` : ""}
         </span>
         {exempt ? (
-          <span className="font-bold text-ardoise">Qualifiée d'office</span>
+          <span className="font-bold text-ardoise">{p.phase === "partie" ? `Exempt : gagnée ${p.scoreA} à ${p.scoreB}` : "Qualifiée d'office"}</span>
         ) : (
           <span className={`font-bold px-1.5 py-0.5 rounded ${styleBadge}`}>{badge}</span>
         )}

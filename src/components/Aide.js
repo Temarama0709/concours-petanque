@@ -95,6 +95,7 @@ export default function Aide({ onFermer }) {
             <li>Ouvrez la fiche de votre concours : la partie <b>À valider</b> liste les nouvelles inscriptions. Touchez <b>Valider</b> ou <b>Refuser</b> ; la personne est prévenue.</li>
             <li>Dans <b>Organisation</b>, changez le <b>nombre maximum d'équipes</b>. Une fois la limite atteinte, le concours affiche <b>Complet</b>.</li>
             <li>Pour une équipe inscrite par téléphone ou au comptoir : <b>Gérer le concours</b> → <b>Ajouter une équipe</b>. Elle est validée d'office.</li>
+            <li><b>Télécharger les inscriptions (Excel)</b>, dans la fiche du concours, donne la liste complète : joueurs, club, téléphone, e-mail, statut.</li>
           </Puces>
           <SousTitre>Le jour du concours</SousTitre>
           <Etapes>
@@ -105,6 +106,14 @@ export default function Aide({ onFermer }) {
             <li>Les scores arrivent au fil des parties (voir ci-dessous). Vous pouvez saisir ou <b>corriger</b> n'importe quel score.</li>
             <li>Quand les poules sont terminées, touchez <b>Lancer la phase finale</b>, jusqu'à la finale et au vainqueur.</li>
           </Etapes>
+          <SousTitre>Les formules de tirage</SousTitre>
+          <Puces>
+            <li><b>Poules puis phase finale</b> ou <b>élimination directe</b>.</li>
+            <li><b>Concours en parties</b> : vous choisissez le nombre de parties. La 1re est tirée au sort, puis <b>gagnant contre gagnant</b> (même nombre de victoires, jamais deux fois le même adversaire). Touchez <b>Tirage de la partie suivante</b> quand tous les scores sont saisis. Classement aux victoires puis au goal-average.</li>
+            <li><b>À la mêlée</b> (case dans la fiche du concours ou à la publication) : chacun s'inscrit seul. Au tirage, choisissez <b>Mêlée puis poules</b> (équipes tirées une fois) ou <b>Mêlée-démêlée</b> (nouvelles équipes avant chaque partie, classement individuel).</li>
+            <li><b>Parties au temps</b> : indiquez la durée ; touchez <b>Démarrer le chrono</b> au début de chaque partie, tout le monde voit le temps restant. Le score final peut être inférieur à 13.</li>
+            <li>Nombre impair : une équipe est exempte et gagne 13 à 7, jamais deux fois la même si possible.</li>
+          </Puces>
           <Astuce>Une erreur au tirage ? <b>Annuler le tirage</b> efface les parties et les scores ; le pointage des équipes est gardé, vous pouvez relancer le tirage.</Astuce>
           <Astuce>Affichez <b>Suivre le concours</b> sur un écran ou partagez le lien : tout le monde voit les poules, les terrains et les résultats en direct.</Astuce>
         </Section>

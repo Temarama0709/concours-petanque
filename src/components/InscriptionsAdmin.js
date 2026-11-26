@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { collection, onSnapshot, query, where } from "firebase/firestore";
 import { db } from "../utils/firebase.js";
 import { Button } from "./ui/button.js";
-import { STATUTS_INSCRIPTION, recalerCompteur, refuserInscription, statutDe, validerInscription } from "../lib/inscriptions.js";
+import { STATUTS_INSCRIPTION, exporterInscriptions, recalerCompteur, refuserInscription, statutDe, validerInscription } from "../lib/inscriptions.js";
 
 // Équipes inscrites à un concours, avec validation (organisateurs et admins)
 export function useInscriptionsConcours(concoursId) {
@@ -54,8 +54,14 @@ export default function InscriptionsAdmin({ concours, compteur }) {
     );
   };
 
+  const unite = concours.melee ? "Joueurs inscrits" : "Équipes inscrites";
   return (
     <div className="space-y-3">
+      {inscriptions.length > 0 && (
+        <Button variant="outline" size="sm" className="w-full" onClick={() => exporterInscriptions(concours, inscriptions)}>
+          Télécharger les inscriptions (Excel)
+        </Button>
+      )}
       {enAttente.length > 0 && (
         <div className="space-y-1">
           <h3 className="text-[15px] font-black uppercase tracking-wider">À valider ({enAttente.length})</h3>
@@ -64,7 +70,7 @@ export default function InscriptionsAdmin({ concours, compteur }) {
       )}
       <div className="space-y-1">
         <h3 className="text-[15px] font-black uppercase tracking-wider">
-          Équipes inscrites ({autres.filter((i) => statutDe(i) === "validee").length})
+          {unite} ({autres.filter((i) => statutDe(i) === "validee").length})
         </h3>
         {autres.length === 0 ? (
           <p className="text-sm text-ardoise">Aucune inscription validée pour l'instant.</p>
