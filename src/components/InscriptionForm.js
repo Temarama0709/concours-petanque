@@ -7,7 +7,9 @@ import { EMAIL_VALIDE, joueursParEquipe } from "../lib/formats.js";
 
 // Inscription d'une équipe à un concours. L'organisateur est prévenu par
 // e-mail (fonction notifierInscription côté serveur).
-export default function InscriptionForm({ concours, user, clubParDefaut = "", onTermine }) {
+// enAttente : compte pas encore validé par l'admin → inscription comme un visiteur (non liée au compte)
+export default function InscriptionForm({ concours, user, enAttente = false, clubParDefaut = "", onTermine }) {
+  const lie = !!user && !enAttente;
   // Mêlée : chacun s'inscrit seul, les équipes sont tirées au sort
   const nb = concours.melee ? 1 : joueursParEquipe(concours.format);
   const [joueurs, setJoueurs] = useState(Array(nb).fill(""));
@@ -37,7 +39,7 @@ export default function InscriptionForm({ concours, user, clubParDefaut = "", on
         telephone: tel,
         email: email.trim(),
         // Compte de la personne qui inscrit l'équipe : lui permet de saisir les scores
-        uid: user?.uid || null
+        uid: lie ? user.uid : null
       });
       setEnvoye(true);
     } catch (error) {
@@ -54,7 +56,7 @@ export default function InscriptionForm({ concours, user, clubParDefaut = "", on
         <p className="font-black">Inscription envoyée, en attente de validation</p>
         <p className="text-sm">
           Votre inscription doit être <b>validée par l'organisateur</b> avant d'être définitive.
-          {user
+          {lie
             ? " Vous recevrez une notification dans l'application (la cloche en haut) dès qu'elle sera validée."
             : ` L'organisateur vous contactera${telephone.trim() ? ` au ${telephone.trim()}` : email.trim() ? " par e-mail" : ""}.`}
         </p>
@@ -105,6 +107,11 @@ export default function InscriptionForm({ concours, user, clubParDefaut = "", on
         onChange={(e) => setEmail(e.target.value)}
       />
       <p className="text-xs text-ardoise">Téléphone ou e-mail obligatoire (au moins l'un des deux).</p>
+      {enAttente && (
+        <p className="text-xs bg-jaune-clair text-navy rounded-[10px] px-3 py-2">
+          Votre compte attend la validation de l'administrateur : cette inscription ne sera pas liée à votre compte.
+        </p>
+      )}
       {!user && (
         <p className="text-xs bg-jaune-clair text-navy rounded-[10px] px-3 py-2">
           Astuce : connectez-vous avant de vous inscrire pour pouvoir saisir vos scores le jour du concours.

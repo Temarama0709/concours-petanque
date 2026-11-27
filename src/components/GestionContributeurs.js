@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from "react";
 import { collection, doc, onSnapshot, serverTimestamp, updateDoc, writeBatch, deleteDoc } from "firebase/firestore";
-import { db } from "../utils/firebase.js";
+import { auth, db } from "../utils/firebase.js";
 import { Button } from "./ui/button.js";
 import { Card, CardContent } from "./ui/card.js";
 import { Input } from "./ui/input.js";
 import { ADMIN_UIDS } from "../admins.js";
+import { deciderComptes, useValidations } from "../lib/validation.js";
 
 // Panneau admin : demandes de compte contributeur et gestion des crédits
 export default function GestionContributeurs() {
@@ -13,6 +14,7 @@ export default function GestionContributeurs() {
   const [creditsInitiaux, setCreditsInitiaux] = useState({});
   const [utilisateurs, setUtilisateurs] = useState([]);
   const [recherche, setRecherche] = useState("");
+  const validations = useValidations(true);
 
   useEffect(() => {
     const trier = (a, b) => (a.createdAt?.seconds || 0) - (b.createdAt?.seconds || 0);
@@ -131,6 +133,8 @@ export default function GestionContributeurs() {
         ))}
       </ul>
 
+      <ComptesAValider utilisateurs={utilisateurs} contributeurs={contributeurs} validations={validations} />
+
       <h2 className="text-[15px] font-black uppercase tracking-wider">Utilisateurs ({utilisateurs.length})</h2>
       <p className="text-sm text-ardoise">
         Donnez un rôle à n'importe quel compte, sans attendre de demande. Les comptes apparaissent ici après leur première connexion.
@@ -142,7 +146,9 @@ export default function GestionContributeurs() {
           .map((u) => {
             const c = contributeurs.find((x) => x.uid === u.uid);
             const admin = ADMIN_UIDS.includes(u.uid);
-            const role = admin ? "Admin" : c ? (c.illimite ? "Contributeur · illimité" : `Contributeur · ${c.credits || 0} crédit${(c.credits || 0) > 1 ? "s" : ""}`) : "Joueur";
+            const statut = validations[u.uid];
+            const role = admin ? "Admin" : c ? (c.illimite ? "Contributeur · illimité" : `Contributeur · ${c.credits || 0} crédit${(c.credits || 0) > 1 ? "s" : ""}`)
+              : statut === "valide" ? "Joueur" : statut === "refuse" ? "Refusé" : "À valider";
             return (
               <li key={u.uid} className="py-2 space-y-1.5">
                 <div className="flex justify-between gap-2">
@@ -150,6 +156,12 @@ export default function GestionContributeurs() {
                     <p className="font-bold truncate">{u.email || u.uid}</p>
                     <p className="text-sm text-ardoise truncate">{u.affilie ? u.clubNom : "Sans club"}{u.clubAVerifier ? " (club à vérifier)" : ""}</p>
                   </div>
+                  {!admin && !c && statut === "refuse" && (
+                    <Button size="sm" variant="ghost" className="shrink-0" onClick={() => deciderComptes([u], "valide")}>Valider</Button>
+                  )}
+                  {!admin && !c && statut === "valide" && (
+                    <Button size="sm" variant="ghost" className="shrink-0" onClick={() => window.confirm(`Retirer la validation de ${u.email} ?`) && deciderComptes([u], "refuse")}>Bloquer</Button>
+                  )}
                   <span className={`shrink-0 self-start text-xs font-bold px-1.5 py-0.5 rounded ${admin || c ? "bg-navy text-white" : "bg-fond text-navy"}`}>{role}</span>
                 </div>
                 {!admin && !c && (
@@ -176,5 +188,53 @@ export default function GestionContributeurs() {
           })}
       </ul>
     </div>
+  );
+}
+
+// Nouveaux comptes : l'admin les valide (ou les refuse) avant qu'ils puissent s'inscrire avec leur compte
+function ComptesAValider({ utilisateurs, contributeurs, validations }) {
+  const [envoi, setEnvoi] = useState(false);
+  const enAttente = utilisateurs
+    .filter((u) => !validations[u.uid] && !ADMIN_UIDS.includes(u.uid) && u.uid !== auth.currentUser?.uid && !contributeurs.some((c) => c.uid === u.uid))
+    .sort((a, b) => (b.updatedAt?.seconds || 0) - (a.updatedAt?.seconds || 0));
+  const decider = async (comptes, statut) => {
+    setEnvoi(true);
+    try {
+      await deciderComptes(comptes, statut);
+    } finally {
+      setEnvoi(false);
+    }
+  };
+  return (
+    <section id="comptes-a-valider" className="space-y-2 scroll-mt-4">
+      <h2 className="text-[15px] font-black uppercase tracking-wider">Comptes à valider ({enAttente.length})</h2>
+      {enAttente.length === 0 ? (
+        <p className="text-sm text-ardoise">Aucun compte en attente.</p>
+      ) : (
+        <>
+          <p className="text-sm text-ardoise">
+            Tant qu'un compte n'est pas validé, la personne utilise l'application comme un visiteur : elle ne peut pas
+            s'inscrire avec son compte, saisir de scores ni demander à publier.
+          </p>
+          {enAttente.length > 1 && (
+            <Button size="sm" variant="navy" disabled={envoi} onClick={() => window.confirm(`Valider les ${enAttente.length} comptes en attente ?`) && decider(enAttente, "valide")}>
+              Tout valider ({enAttente.length})
+            </Button>
+          )}
+          <ul className="divide-y-[1.5px] divide-bord border-y-[1.5px] border-jaune max-h-96 overflow-auto">
+            {enAttente.map((u) => (
+              <li key={u.uid} className="py-2 flex items-center gap-2">
+                <div className="min-w-0 flex-1">
+                  <p className="font-bold truncate">{u.email || u.uid}</p>
+                  <p className="text-sm text-ardoise truncate">{u.affilie ? u.clubNom : "Sans club"}{u.clubAVerifier ? " (club à vérifier)" : ""}</p>
+                </div>
+                <Button size="sm" disabled={envoi} onClick={() => decider([u], "valide")}>Valider</Button>
+                <Button size="sm" variant="ghost" disabled={envoi} onClick={() => window.confirm(`Refuser le compte ${u.email} ?`) && decider([u], "refuse")}>Refuser</Button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </section>
   );
 }

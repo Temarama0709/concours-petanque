@@ -73,7 +73,7 @@ export default function Aide({ onFermer }) {
         <Section titre="📝 Publier un concours">
           <SousTitre>1. Obtenir le droit de publier (une seule fois)</SousTitre>
           <Etapes>
-            <li>Créez un compte : bouton <b>Connexion</b> en haut, puis <b>Créer un compte</b>.</li>
+            <li>Créez un compte : bouton <b>Connexion</b> en haut, puis <b>Créer un compte</b>. L'administrateur le valide ; vous êtes prévenu par la cloche 🔔.</li>
             <li>Touchez <b>Publier un concours</b> et remplissez <b>Devenir contributeur</b> (nom, club, téléphone).</li>
             <li>L'administrateur valide votre demande : le bouton <b>Publier un concours</b> ouvre alors le formulaire.</li>
           </Etapes>
@@ -141,6 +141,7 @@ export default function Aide({ onFermer }) {
         <Section titre="❓ Questions fréquentes">
           <Puces>
             <li><b>Je ne reçois pas d'alerte</b> : ouvrez la cloche 🔔 et touchez <b>Activer les alertes</b>. Les alertes arrivent quand l'application est ouverte.</li>
+            <li><b>« Compte en attente de validation »</b> : l'administrateur doit valider chaque nouveau compte. En attendant, vous pouvez consulter les concours et vous inscrire comme un visiteur (inscription non liée à votre compte).</li>
             <li><b>Indiquer ou changer mon club</b> : touchez le lien du club sous votre e-mail, en haut.</li>
             <li><b>Annuler une inscription</b> : <b>Mes inscriptions</b> → <b>Annuler</b>.</li>
             <li><b>Supprimer mon compte</b> : <b>Mon compte</b> → <b>Supprimer mon compte</b>.</li>

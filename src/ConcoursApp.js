@@ -12,6 +12,7 @@ import { LienConfidentialite } from "./components/Confidentialite.js";
 import { BoutonAide } from "./components/Aide.js";
 import GestionClub from "./components/club/GestionClub.js";
 import { useClubsGeres } from "./lib/club.js";
+import { useComptesEnAttente, useStatutCompte } from "./lib/validation.js";
 import CommuneFields from "./components/CommuneFields.js";
 import AfficheConcours from "./components/AfficheConcours.js";
 import InscriptionForm from "./components/InscriptionForm.js";
@@ -191,6 +192,10 @@ function ConcoursApp() {
 
   // Publier : admin, ou contributeur avec un accès illimité ou au moins 1 crédit
   const clubsGeres = useClubsGeres(user, isAdmin);
+  // Compte validé par l'admin (les contributeurs et l'admin le sont d'office) ; sinon : comme un visiteur
+  const statutCompte = useStatutCompte(user);
+  const compteEnAttente = !!user && !isAdmin && !contributeur && statutCompte !== null && statutCompte !== "valide";
+  const comptesAValider = useComptesEnAttente(isAdmin, user ? [...ADMIN_UIDS, user.uid] : ADMIN_UIDS);
   const peutPublier = isAdmin || (!!contributeur && (contributeur.illimite || (contributeur.credits || 0) > 0));
 
   // Le club du compte sert par défaut de club organisateur
@@ -525,6 +530,13 @@ function ConcoursApp() {
             </button>
           </p>
         )}
+        {compteEnAttente && (
+          <p className="text-[13px] rounded-[10px] bg-jaune text-navy px-3 py-2" role="status">
+            {statutCompte === "refuse"
+              ? "Votre compte n'a pas été validé par l'administrateur : vous pouvez consulter les concours comme un visiteur."
+              : "Compte en attente de validation par l'administrateur. En attendant, vous pouvez consulter les concours ; vous serez prévenu (🔔) dès qu'il sera validé."}
+          </p>
+        )}
         {user && monClubOuvert && <MonClub user={user} profil={profil} onFermer={() => setMonClubOuvert(false)} />}
         {user && monCompteOuvert && <MonCompte user={user} onFermer={() => setMonCompteOuvert(false)} />}
         <button
@@ -554,6 +566,18 @@ function ConcoursApp() {
       </nav>
 
       <main className="px-5 py-4 space-y-4">
+        {isAdmin && comptesAValider.length > 0 && (
+          <button
+            type="button"
+            onClick={() => document.getElementById("comptes-a-valider")?.scrollIntoView({ behavior: "smooth" })}
+            className="w-full flex items-center justify-between gap-3 rounded-xl bg-jaune text-navy p-3 text-left"
+          >
+            <span className="font-black">
+              {comptesAValider.length} compte{comptesAValider.length > 1 ? "s" : ""} à valider
+            </span>
+            <span aria-hidden="true" className="text-xl font-black">›</span>
+          </button>
+        )}
         {user && (isAdmin || clubsGeres.length > 0) && (
           <button
             type="button"
@@ -578,6 +602,7 @@ function ConcoursApp() {
           <EspaceContributeur
             user={user}
             contributeur={contributeur}
+            enAttente={compteEnAttente}
             onConnexion={() => {
               setShowForm(false);
               setShowLogin(true);
@@ -896,7 +921,7 @@ function ConcoursApp() {
             )}
             {selectedConcours.inscriptions && selectedConcours.date >= todayKey() && !estComplet(selectedConcours, compteurs) && (
               inscriptionOuverte ? (
-                <InscriptionForm concours={selectedConcours} user={user} clubParDefaut={profil?.affilie ? profil.clubNom : ""} onTermine={() => setInscriptionOuverte(false)} />
+                <InscriptionForm concours={selectedConcours} user={user} enAttente={compteEnAttente} clubParDefaut={profil?.affilie ? profil.clubNom : ""} onTermine={() => setInscriptionOuverte(false)} />
               ) : (
                 <Button className="w-full" onClick={() => setInscriptionOuverte(true)}>S'inscrire à ce concours</Button>
               )

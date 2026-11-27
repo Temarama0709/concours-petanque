@@ -7,7 +7,7 @@ import AchatCredits, { PAIEMENT_ACTIF } from "./AchatCredits.js";
 
 // Affiché à la place du formulaire de publication quand la personne ne peut pas
 // (encore) publier : pas connectée, pas contributrice, ou plus de crédit.
-export default function EspaceContributeur({ user, contributeur, onConnexion }) {
+export default function EspaceContributeur({ user, contributeur, enAttente = false, onConnexion }) {
   const [demande, setDemande] = useState(undefined); // undefined = chargement, null = aucune
   const [form, setForm] = useState({ nom: "", club: "", telephone: "", message: "" });
   const [erreur, setErreur] = useState("");
@@ -33,6 +33,17 @@ export default function EspaceContributeur({ user, contributeur, onConnexion }) 
           Connectez-vous ou créez un compte, puis faites votre demande.
         </p>
         <Button variant="navy" onClick={onConnexion}>Se connecter / créer un compte</Button>
+      </div>
+    );
+  }
+
+  if (enAttente && !contributeur) {
+    return (
+      <div className={cadre}>
+        <h2 className="text-[15px] font-black uppercase tracking-wider">Compte en attente</h2>
+        <p className="text-sm text-ardoise">
+          Votre compte doit d'abord être validé par l'administrateur. Vous pourrez ensuite demander à publier des concours.
+        </p>
       </div>
     );
   }

@@ -14,6 +14,16 @@ service cloud.firestore {
       return /databases/$(database)/documents/$(collection)/$(id);
     }
 
+    // Compte validé par l'admin (ou contributeur, nommé par l'admin) : sans validation,
+    // la personne utilise l'application comme un visiteur
+    function compteValide() {
+      return request.auth != null
+        && (isAdmin()
+            || exists(chemin('contributeurs', request.auth.uid))
+            || (exists(chemin('validations', request.auth.uid))
+                && get(chemin('validations', request.auth.uid)).data.statut == 'valide'));
+    }
+
     // Compte contributeur de la personne connectée (créé par un admin)
     function estContributeur() {
       return request.auth != null && exists(chemin('contributeurs', request.auth.uid));
@@ -143,8 +153,19 @@ service cloud.firestore {
     match /demandes/{uid} {
       allow read, delete: if isAdmin() || (request.auth != null && request.auth.uid == uid);
       allow create: if request.auth != null && request.auth.uid == uid
+        && compteValide()
         && !exists(chemin('contributeurs', uid))
         && isValidDemande(request.resource.data);
+    }
+
+    // Validation des nouveaux comptes par l'admin : { statut: 'valide' | 'refuse', email, updatedAt }
+    match /validations/{uid} {
+      allow read: if isAdmin() || (request.auth != null && request.auth.uid == uid);
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['statut', 'email', 'updatedAt'])
+        && request.resource.data.statut in ['valide', 'refuse']
+        && request.resource.data.email is string && request.resource.data.email.size() <= 200;
+      allow delete: if isAdmin();
     }
 
     // Affiche d'un concours (même identifiant), image JPEG en base64
@@ -213,7 +234,7 @@ service cloud.firestore {
       let compteur = getAfter(chemin('compteurs', d.concoursId)).data;
       return isValidInscription(d)
         && (d.telephone != '' || d.email != '')
-        && d.get('uid', null) == (request.auth == null ? null : request.auth.uid)
+        && (d.get('uid', null) == null || (d.get('uid', null) == request.auth.uid && compteValide()))
         && d.get('surPlace', false) == false
         && !('presente' in d)
         && d.statut == 'en_attente'

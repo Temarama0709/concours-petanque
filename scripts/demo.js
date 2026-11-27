@@ -79,7 +79,10 @@ async function remplir() {
   const orga = await creerCompte("orga@test.fr");
   const joueurs = [];
   for (let i = 1; i <= 4; i++) joueurs.push(await creerCompte(`joueur${i}@test.fr`));
-  await creerCompte("nouveau@test.fr");
+  const nouveau = await creerCompte("nouveau@test.fr");
+  // Comptes validés par l'admin ; nouveau@test.fr reste en attente de validation
+  for (let i = 0; i < joueurs.length; i++) await ecrire(`validations/${joueurs[i]}`, { statut: "valide", email: `joueur${i + 1}@test.fr`, updatedAt: new Date() });
+  await ecrire(`utilisateurs/${nouveau}`, { email: "nouveau@test.fr", affilie: false, departement: "74", clubId: "", clubNom: "", clubAVerifier: false, updatedAt: new Date() });
 
   await ecrire(`contributeurs/${orga}`, { email: "orga@test.fr", nom: "Club de démo", club: "Pétanque Démo", telephone: "", credits: 5, illimite: false, createdAt: new Date(), updatedAt: new Date() });
 
@@ -174,7 +177,7 @@ async function remplir() {
 ✅ Mode démo prêt. Comptes de test (mot de passe pour tous : ${MOT_DE_PASSE}) :
    orga@test.fr         organisateur du « Concours de démo », 5 crédits, gestionnaire du club CLUSIENNE PETANQUE
    joueur1@test.fr … joueur4@test.fr   joueurs inscrits au concours de démo (joueur1 : club CLUSIENNE PETANQUE ; joueur4 : en attente de validation)
-   nouveau@test.fr      compte sans droits (pour tester la demande de contributeur)
+   nouveau@test.fr      compte en attente de validation par l'admin
    admin@test.fr        administrateur
    Pour jouer à plusieurs : ouvrez une fenêtre de navigation privée par compte.
    Arrêter : Ctrl + C (les données de démo sont effacées).
