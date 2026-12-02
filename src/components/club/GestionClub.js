@@ -4,15 +4,16 @@ import { Input } from "../ui/input.js";
 import { IconX } from "../ui/icons.js";
 import FicheLicencie from "./FicheLicencie.js";
 import ReglagesClub from "./ReglagesClub.js";
+import ConcoursIndemnises from "./ConcoursIndemnises.js";
 import { useClubs } from "../../lib/clubs.js";
-import { configurerClub, euros, resteDu, useLicencies } from "../../lib/club.js";
+import { configurerClub, etapesManquantes, etatLicence, euros, lancerRenouvellement, resteDu, saisonLicence, useLicencies } from "../../lib/club.js";
 
 const sansAccents = (t) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const CHAMP_SELECT = "w-full h-11 px-3 bg-fond text-navy rounded-[10px] border-2 border-transparent focus:outline-none focus:border-jaune";
 
 // Écran plein « Gestion du club » : licenciés, commentaires, paiements en attente.
 // Réservé à l'admin et aux gestionnaires du club (règles Firestore).
-export default function GestionClub({ user, isAdmin, clubsGeres, onFermer }) {
+export default function GestionClub({ user, isAdmin, clubsGeres, concoursList = [], onFermer }) {
   const [clubId, setClubId] = useState(clubsGeres[0]?.id || "");
   const tousLesClubs = useClubs();
   const gestion = clubsGeres.find((c) => c.id === clubId);
@@ -66,14 +67,14 @@ export default function GestionClub({ user, isAdmin, clubsGeres, onFermer }) {
               <Button onClick={() => configurerClub({ id: clubChoisi.id, nom: clubChoisi.clubNom })}>Activer la gestion de ce club</Button>
             </div>
           )}
-          {gestion && <ContenuClub key={gestion.id} gestion={gestion} user={user} isAdmin={isAdmin} />}
+          {gestion && <ContenuClub key={gestion.id} gestion={gestion} user={user} isAdmin={isAdmin} concoursList={concoursList} />}
         </div>
       </div>
     </div>
   );
 }
 
-function ContenuClub({ gestion, user, isAdmin }) {
+function ContenuClub({ gestion, user, isAdmin, concoursList }) {
   const licencies = useLicencies(gestion.id);
   const [onglet, setOnglet] = useState("licencies");
   const [recherche, setRecherche] = useState("");
@@ -86,6 +87,7 @@ function ContenuClub({ gestion, user, isAdmin }) {
       if (filtre === "tous" && l.actif === false) return false;
       if (filtre === "inactifs" && l.actif !== false) return false;
       if (filtre === "attente" && resteDu(l) <= 0) return false;
+      if (filtre === "licences" && etatLicence(l) !== "a_faire") return false;
       return !r || sansAccents(`${l.nom} ${l.prenom} ${l.licence} ${l.telephone} ${l.email}`).includes(r);
     });
   }, [licencies, recherche, filtre]);
@@ -94,9 +96,18 @@ function ContenuClub({ gestion, user, isAdmin }) {
   const actifs = licencies.filter((l) => l.actif !== false);
   const enAttente = licencies.filter((l) => resteDu(l) > 0);
   const totalDu = enAttente.reduce((s, l) => s + resteDu(l), 0);
+  const saison = saisonLicence();
+  const licencesAFaire = licencies.filter((l) => etatLicence(l, saison) === "a_faire");
+  const licencesFaites = licencies.filter((l) => etatLicence(l, saison) === "faite");
+  const sansSuivi = actifs.filter((l) => etatLicence(l, saison) === null);
+  const lancer = async () => {
+    if (!window.confirm(`Lancer le renouvellement ${saison} ? Les ${sansSuivi.length} licenciés actifs sans suivi pour ${saison} passent « à renouveler ».`)) return;
+    await lancerRenouvellement(gestion.id, sansSuivi, saison);
+    setFiltre("licences");
+  };
   const ficheAJour = fiche?.id ? licencies.find((l) => l.id === fiche.id) || null : fiche;
 
-  const onglets = [["licencies", "Licenciés"], ["reglages", "Import, export, accès"]];
+  const onglets = [["licencies", "Licenciés"], ["indemnises", "Concours indemnisés"], ["reglages", "Import, export, accès"]];
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3">
@@ -119,7 +130,9 @@ function ContenuClub({ gestion, user, isAdmin }) {
         ))}
       </div>
 
-      {onglet === "reglages" ? (
+      {onglet === "indemnises" ? (
+        <ConcoursIndemnises gestion={gestion} licencies={licencies} concoursList={concoursList} />
+      ) : onglet === "reglages" ? (
         <ReglagesClub gestion={gestion} licencies={licencies} isAdmin={isAdmin} user={user} onOuvrir={setFiche} />
       ) : (
         <>
@@ -128,13 +141,24 @@ function ContenuClub({ gestion, user, isAdmin }) {
             <Button className="shrink-0" onClick={() => setFiche({})}>+ Ajouter</Button>
           </div>
           <div className="flex gap-2 flex-wrap">
-            {[["tous", `Actifs (${actifs.length})`], ["attente", `Paiement en attente (${enAttente.length})`], ["inactifs", `Inactifs (${licencies.length - actifs.length})`]].map(([id, libelle]) => (
+            {[["tous", `Actifs (${actifs.length})`], ["attente", `Paiement en attente (${enAttente.length})`], ["licences", `Licences à faire (${licencesAFaire.length})`], ["inactifs", `Inactifs (${licencies.length - actifs.length})`]].map(([id, libelle]) => (
               <button key={id} type="button" onClick={() => setFiltre(id)}
                 className={`h-9 px-3 rounded-[10px] text-sm font-bold border-2 ${filtre === id ? "border-jaune bg-jaune-clair" : "border-bord text-ardoise"}`}>
                 {libelle}
               </button>
             ))}
           </div>
+          {filtre === "licences" && (
+            <div className="rounded-xl bg-fond p-3 text-sm space-y-2">
+              <p>
+                <b>Licences {saison}</b> : {licencesFaites.length} faite{licencesFaites.length > 1 ? "s" : ""} ·{" "}
+                {licencesAFaire.length} à faire · {sansSuivi.length} licencié{sansSuivi.length > 1 ? "s" : ""} actif{sansSuivi.length > 1 ? "s" : ""} sans suivi
+              </p>
+              {sansSuivi.length > 0 && (
+                <Button size="sm" variant="navy" onClick={lancer}>Lancer le renouvellement {saison} ({sansSuivi.length})</Button>
+              )}
+            </div>
+          )}
           {licencies.length === 0 && (
             <p className="text-sm text-ardoise">
               Aucun licencié pour l'instant. Ajoutez-les un par un avec <b>+ Ajouter</b>, ou importez votre liste (Excel)
@@ -153,6 +177,10 @@ function ContenuClub({ gestion, user, isAdmin }) {
                         {[l.licence && `Licence ${l.licence}`, l.categorie, l.telephone, (l.commentaires || []).length > 0 && `💬 ${l.commentaires.length}`].filter(Boolean).join(" · ") || "—"}
                       </span>
                     </span>
+                    {etatLicence(l, saison) === "a_faire" && (
+                      <span className="shrink-0 text-xs font-bold px-1.5 py-0.5 rounded bg-jaune-clair text-jaune-texte" title={`Reste : ${etapesManquantes(l).join(", ") || "à faire"}`}>Licence à faire</span>
+                    )}
+                    {etatLicence(l, saison) === "faite" && <span className="shrink-0 text-xs font-bold px-1.5 py-0.5 rounded bg-navy text-white">Licence {saison} ✓</span>}
                     {du > 0 && <span className="shrink-0 text-xs font-bold px-1.5 py-0.5 rounded bg-jaune-clair text-jaune-texte">{euros(du)} dû</span>}
                     {l.actif === false && <span className="shrink-0 text-xs font-bold px-1.5 py-0.5 rounded bg-fond text-ardoise">Inactif</span>}
                   </button>

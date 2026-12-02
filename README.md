@@ -96,6 +96,9 @@ paiements (libellé, montant, échéance, payé). Import Excel/CSV, export CSV p
 des comptes de l'application qui ont choisi ce club. Les règles Firestore réservent ces données
 aux gestionnaires du club et à l'admin.
 
+Suivi des licences par saison (`licenceSuivi` dans chaque fiche) et concours indemnisés par le club
+(`clubsGestion/{clubId}/concoursIndemnises`) avec leurs équipes volontaires.
+
 ## Import d'affiches (Facebook, WhatsApp)
 
 Panneau admin, « Importer des affiches » : choisir plusieurs images d'un coup, ou le

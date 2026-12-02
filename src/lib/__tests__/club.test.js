@@ -23,3 +23,11 @@ test("reste dû et clé de doublon", () => {
   expect(resteDu({ paiements: [{ montant: 45, paye: false }, { montant: 20, paye: true }, { montant: 18.5, paye: false }] })).toBe(63.5);
   expect(cleLicencie({ nom: "Dupont", prenom: "Jean", licence: "" })).toBe(cleLicencie({ nom: "DUPONT", prenom: "jean", licence: "" }));
 });
+
+test("suivi de licence : état selon la saison", () => {
+  const { etatLicence } = require("../club.js");
+  expect(etatLicence({}, "2027")).toBeNull();
+  expect(etatLicence({ licenceSuivi: { saison: "2027", aRenouveler: true } }, "2027")).toBe("a_faire");
+  expect(etatLicence({ licenceSuivi: { saison: "2027", aRenouveler: true, faite: true } }, "2027")).toBe("faite");
+  expect(etatLicence({ licenceSuivi: { saison: "2026", faite: true } }, "2027")).toBeNull();
+});

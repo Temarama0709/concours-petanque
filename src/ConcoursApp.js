@@ -859,7 +859,7 @@ function ConcoursApp() {
       </footer>
 
       {gestionClubOuverte && user && (
-        <GestionClub user={user} isAdmin={isAdmin} clubsGeres={clubsGeres} onFermer={() => setGestionClubOuverte(false)} />
+        <GestionClub user={user} isAdmin={isAdmin} clubsGeres={clubsGeres} concoursList={concoursList} onFermer={() => setGestionClubOuverte(false)} />
       )}
 
       {ecranTournoi && (

@@ -124,9 +124,20 @@ async function remplir() {
       nom, prenom, licence, categorie, telephone, email: "", adresse: "", naissance: "", uid: null, actif: true,
       paiements: paiements.map(([libelle, montant, paye], k) => ({ id: `p${k}`, libelle, montant, echeance: "2027-01-31", paye, payeLe: paye ? "2026-10-01" : "" })),
       commentaires: commentaires.map((texte, k) => ({ id: `c${k}`, texte, date: "2026-10-15T18:00:00.000Z", auteur: "orga@test.fr" })),
+      licenceSuivi: i === 0 ? { saison: "2027", type: "renouvellement", aRenouveler: true, payee: true, reglementAccepte: false, faite: false, faiteLe: "" }
+        : i === 1 ? { saison: "2027", type: "renouvellement", aRenouveler: true, payee: true, reglementAccepte: true, faite: true, faiteLe: "2026-11-20" } : {},
       createdAt: new Date(), updatedAt: new Date()
     });
   }
+  await ecrire("clubsGestion/defaut-74-13/concoursIndemnises/demo-bol", {
+    titre: "Bol d'or de Cluses", date: "2027-06-12", lieu: "Parc des sports, Cluses", concoursId: "", format: "Triplette Senior",
+    indemnite: 30, nbEquipesMax: 2, commentaire: "Inscription par le club avant le 1er juin.",
+    equipes: [
+      { id: "eq1", joueurs: [{ licencieId: "demo-lic1" }, { licencieId: "demo-lic2" }, { licencieId: "demo-lic3" }], statut: "retenue", indemnisee: false },
+      { id: "eq2", joueurs: [{ licencieId: "demo-lic4" }, { nom: "Invité extérieur" }], statut: "volontaire", indemnisee: false }
+    ],
+    createdAt: new Date(), updatedAt: new Date()
+  });
 
   const equipes = [
     [["Jean Dupont", "Marc Petit"], "Annecy"], [["Ali Benali", "Luc Girard"], "Annecy"],

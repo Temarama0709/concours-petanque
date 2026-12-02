@@ -5,7 +5,7 @@ import { IconX } from "../ui/icons.js";
 import { formatShort, todayKey } from "../../lib/dates.js";
 import {
   CATEGORIES_LICENCIE, LICENCIE_VIDE, ajouterLicencie, enregistrerLicencie, euros, nouveauCommentaire, nouveauPaiement,
-  resteDu, supprimerLicencie
+  resteDu, suiviLicence, supprimerLicencie
 } from "../../lib/club.js";
 
 const CHAMP_SELECT = "w-full h-11 px-3 bg-fond text-navy rounded-[10px] border-2 border-transparent focus:outline-none focus:border-jaune";
@@ -145,6 +145,8 @@ export default function FicheLicencie({ clubId, licencie, auteur, onFermer, onCr
           </div>
         </section>
 
+        <SuiviLicence suivi={suiviLicence(l)} onChange={(changement) => appliquer({ licenceSuivi: { ...suiviLicence(l), ...changement } })} />
+
         <section className="space-y-2">
           <h4 className={titre}>Paiements {du > 0 && <span className="text-jaune-texte">· {euros(du)} en attente</span>}</h4>
           {(l.paiements || []).length === 0 && <p className="text-sm text-ardoise">Aucun paiement enregistré.</p>}
@@ -210,5 +212,57 @@ export default function FicheLicencie({ clubId, licencie, auteur, onFermer, onCr
         </section>
       </div>
     </div>
+  );
+}
+
+// Création ou renouvellement de la licence pour une saison : demande, paiement, règlement, licence faite
+function SuiviLicence({ suivi, onChange }) {
+  const cases = [
+    ["aRenouveler", suivi.type === "creation" ? "Licence à créer" : "Licence à renouveler"],
+    ["payee", "Licence payée"],
+    ["reglementAccepte", "Règlement accepté"],
+    ["faite", suivi.type === "creation" ? "Licence créée" : "Licence renouvelée"]
+  ];
+  const basculer = (cle, valeur) =>
+    onChange(cle === "faite" ? { faite: valeur, faiteLe: valeur ? todayKey() : "", ...(valeur ? { aRenouveler: true } : {}) } : { [cle]: valeur });
+  return (
+    <section className={`space-y-2 rounded-[10px] border-2 p-3 ${suivi.faite ? "border-bord" : suivi.aRenouveler ? "border-jaune" : "border-bord"}`}>
+      <div className="flex items-center justify-between gap-2">
+        <h4 className={titre}>Licence</h4>
+        <label className="flex items-center gap-1 text-sm">
+          Saison
+          <input
+            aria-label="Saison de la licence"
+            inputMode="numeric"
+            maxLength={4}
+            className="w-16 h-9 px-2 text-center bg-fond rounded-[10px] border-2 border-transparent focus:outline-none focus:border-jaune"
+            value={suivi.saison}
+            onChange={(e) => /^\d{0,4}$/.test(e.target.value) && onChange({ saison: e.target.value })}
+          />
+        </label>
+      </div>
+      <div className="flex gap-2" role="radiogroup" aria-label="Création ou renouvellement">
+        {[["renouvellement", "Renouvellement"], ["creation", "Création"]].map(([v, libelle]) => (
+          <button key={v} type="button" role="radio" aria-checked={suivi.type === v} onClick={() => onChange({ type: v })}
+            className={`flex-1 h-9 rounded-[10px] text-sm font-bold border-2 ${suivi.type === v ? "border-jaune bg-jaune-clair" : "border-bord text-ardoise"}`}>
+            {libelle}
+          </button>
+        ))}
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        {cases.map(([cle, libelle]) => (
+          <label key={cle} className={`flex items-center gap-2 text-sm rounded-[10px] px-2 py-2 ${suivi[cle] ? "bg-navy text-white" : "bg-fond"}`}>
+            <input type="checkbox" className="w-5 h-5 accent-jaune shrink-0" checked={!!suivi[cle]} onChange={(e) => basculer(cle, e.target.checked)} />
+            {libelle}
+          </label>
+        ))}
+      </div>
+      {suivi.faite && suivi.faiteLe && <p className="text-xs text-ardoise">Licence {suivi.saison} faite le {formatShort(suivi.faiteLe)}</p>}
+      {!suivi.faite && suivi.aRenouveler && (!suivi.payee || !suivi.reglementAccepte) && (
+        <p className="text-xs font-bold text-jaune-texte">
+          Reste : {[!suivi.payee && "paiement", !suivi.reglementAccepte && "règlement à accepter"].filter(Boolean).join(", ")}.
+        </p>
+      )}
+    </section>
   );
 }

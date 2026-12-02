@@ -133,6 +133,8 @@ export default function Aide({ onFermer }) {
             <li><b>+ Ajouter</b> crée la fiche d'un licencié. Pour aller plus vite, importez votre liste Excel dans <b>Import, export, accès</b> (colonnes Nom, Prénom, Licence, Téléphone…).</li>
             <li>Dans une fiche : ajoutez des <b>commentaires</b> (datés) et des <b>paiements</b> (licence, cotisation…) avec une date limite. Cochez un paiement quand il est réglé.</li>
             <li>Le cadre jaune en haut indique le total <b>en attente</b> ; touchez-le pour voir qui doit encore payer.</li>
+            <li><b>Licences</b> : dans chaque fiche, la partie Licence suit la création ou le renouvellement pour une saison (à renouveler, payée, règlement accepté, licence faite). Le filtre <b>Licences à faire</b> montre ce qui reste, et <b>Lancer le renouvellement</b> passe tous les licenciés actifs « à renouveler » d'un coup.</li>
+            <li><b>Concours indemnisés</b> : ajoutez les concours que le club prend en charge (Bol d'or…), éventuellement repris du calendrier, avec l'indemnité par équipe et le nombre d'équipes prises en charge. Ajoutez les équipes volontaires (licenciés du club ou invités), retenez-les, puis cochez « Indemnité versée ».</li>
             <li><b>Télécharger la liste</b> donne un fichier Excel avec tout le monde et le reste dû.</li>
             <li>Les licenciés ne voient pas cette page : seuls l'administrateur et les gestionnaires y ont accès.</li>
           </Puces>

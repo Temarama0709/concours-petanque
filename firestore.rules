@@ -394,7 +394,7 @@ service cloud.firestore {
 
     function isValidLicencie(d) {
       return d.keys().hasOnly(['nom', 'prenom', 'licence', 'categorie', 'telephone', 'email', 'adresse', 'naissance',
-                               'uid', 'actif', 'commentaires', 'paiements', 'createdAt', 'updatedAt'])
+                               'uid', 'actif', 'commentaires', 'paiements', 'licenceSuivi', 'createdAt', 'updatedAt'])
         && d.nom is string && d.nom.size() > 0 && d.nom.size() <= 80
         && texteCourt(d, 'prenom', 80) && texteCourt(d, 'licence', 20) && texteCourt(d, 'categorie', 30)
         && texteCourt(d, 'telephone', 20) && texteCourt(d, 'email', 200) && texteCourt(d, 'adresse', 200)
@@ -403,6 +403,20 @@ service cloud.firestore {
         && d.get('actif', true) is bool
         && d.get('commentaires', []) is list && d.get('commentaires', []).size() <= 200
         && d.get('paiements', []) is list && d.get('paiements', []).size() <= 100
+        && d.get('licenceSuivi', {}) is map
+        && d.updatedAt == request.time;
+    }
+
+    // Concours que le club indemnise (Bol d'or…), avec les équipes volontaires
+    function isValidConcoursIndemnise(d) {
+      return d.keys().hasOnly(['titre', 'date', 'lieu', 'concoursId', 'format', 'indemnite', 'nbEquipesMax', 'commentaire',
+                               'equipes', 'createdAt', 'updatedAt'])
+        && d.titre is string && d.titre.size() > 0 && d.titre.size() <= 120
+        && texteCourt(d, 'date', 10) && texteCourt(d, 'lieu', 200) && texteCourt(d, 'concoursId', 40)
+        && texteCourt(d, 'format', 40) && texteCourt(d, 'commentaire', 2000)
+        && (d.get('indemnite', null) == null || (d.get('indemnite', null) is number && d.get('indemnite', null) >= 0))
+        && d.get('nbEquipesMax', 0) is int
+        && d.get('equipes', []) is list && d.get('equipes', []).size() <= 100
         && d.updatedAt == request.time;
     }
 
@@ -419,6 +433,11 @@ service cloud.firestore {
       match /licencies/{id} {
         allow read, delete: if gereClub(clubId);
         allow create, update: if gereClub(clubId) && isValidLicencie(request.resource.data);
+      }
+
+      match /concoursIndemnises/{id} {
+        allow read, delete: if gereClub(clubId);
+        allow create, update: if gereClub(clubId) && isValidConcoursIndemnise(request.resource.data);
       }
     }
 

@@ -12,7 +12,28 @@ export const CATEGORIES_LICENCIE = ["Senior", "Vétéran", "Féminine", "Junior"
 
 export const LICENCIE_VIDE = {
   nom: "", prenom: "", licence: "", categorie: "", telephone: "", email: "", adresse: "", naissance: "",
-  uid: null, actif: true, commentaires: [], paiements: []
+  uid: null, actif: true, commentaires: [], paiements: [], licenceSuivi: {}
+};
+
+// Saison de licence en cours de renouvellement : l'année suivante à partir de septembre
+export const saisonLicence = (d = new Date()) => String(d.getMonth() >= 8 ? d.getFullYear() + 1 : d.getFullYear());
+
+// Suivi de la licence (création ou renouvellement) pour une saison
+export const SUIVI_VIDE = { saison: "", type: "renouvellement", aRenouveler: false, payee: false, reglementAccepte: false, faite: false, faiteLe: "" };
+export const suiviLicence = (l) => ({ ...SUIVI_VIDE, saison: saisonLicence(), ...(l.licenceSuivi || {}) });
+
+// État de la licence : "faite", "a_faire" (demandée, pas encore faite) ou null (rien de lancé)
+export function etatLicence(l, saison = saisonLicence()) {
+  const s = suiviLicence(l);
+  if (s.saison !== saison) return null;
+  if (s.faite) return "faite";
+  return s.aRenouveler ? "a_faire" : null;
+}
+
+// Étapes restantes, en clair : ["paiement", "règlement"]
+export const etapesManquantes = (l) => {
+  const s = suiviLicence(l);
+  return [!s.payee && "paiement", !s.reglementAccepte && "règlement"].filter(Boolean);
 };
 
 const nouvelId = () => Math.random().toString(36).slice(2, 10);
@@ -184,10 +205,17 @@ export async function importerLicencies(clubId, licencies) {
 export function exporterCSV(licencies, clubNom) {
   const cellule = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
   const lignes = [
-    ["Nom", "Prénom", "Licence", "Catégorie", "Téléphone", "E-mail", "Adresse", "Naissance", "Actif", "Reste dû (€)", "Paiements en attente", "Commentaires"],
+    ["Nom", "Prénom", "Licence", "Catégorie", "Téléphone", "E-mail", "Adresse", "Naissance", "Actif",
+      "Licence saison", "Création / renouvellement", "À renouveler", "Licence payée", "Règlement accepté", "Licence faite",
+      "Reste dû (€)", "Paiements en attente", "Commentaires"],
     ...licencies.map((l) => [
       l.nom, l.prenom, l.licence, l.categorie, l.telephone, l.email, l.adresse, l.naissance,
       l.actif === false ? "non" : "oui",
+      ...(() => {
+        const s = suiviLicence(l);
+        const oui = (b) => (b ? "oui" : "");
+        return [s.saison, s.type === "creation" ? "Création" : "Renouvellement", oui(s.aRenouveler), oui(s.payee), oui(s.reglementAccepte), s.faite ? s.faiteLe || "oui" : ""];
+      })(),
       resteDu(l).toFixed(2).replace(".", ","),
       (l.paiements || []).filter((p) => !p.paye).map((p) => `${p.libelle} ${p.montant} €`).join(" | "),
       (l.commentaires || []).map((c) => c.texte).join(" | ")
@@ -200,3 +228,52 @@ export function exporterCSV(licencies, clubNom) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
+
+// Lance la campagne de renouvellement : tous les licenciés actifs « à renouveler » pour la saison
+export async function lancerRenouvellement(clubId, licencies, saison) {
+  // Licenciés actifs pour qui rien n'est encore lancé cette saison
+  const cibles = licencies.filter((l) => l.actif !== false && etatLicence(l, saison) === null);
+  for (let i = 0; i < cibles.length; i += 400) {
+    const batch = writeBatch(db);
+    cibles.slice(i, i + 400).forEach((l) => {
+      batch.update(doc(db, "clubsGestion", clubId, "licencies", l.id), {
+        licenceSuivi: { ...SUIVI_VIDE, saison, type: "renouvellement", aRenouveler: true },
+        updatedAt: serverTimestamp()
+      });
+    });
+    await batch.commit();
+  }
+  return cibles.length;
+}
+
+// --- Concours indemnisés par le club (Bol d'or…) et équipes volontaires ---
+export const CONCOURS_INDEMNISE_VIDE = { titre: "", date: "", lieu: "", concoursId: "", format: "", indemnite: null, nbEquipesMax: 0, commentaire: "", equipes: [] };
+
+export function useConcoursIndemnises(clubId) {
+  const [liste, setListe] = useState(null);
+  useEffect(() => {
+    if (!clubId) return;
+    return onSnapshot(
+      collection(db, "clubsGestion", clubId, "concoursIndemnises"),
+      (s) => setListe(s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (a.date || "9").localeCompare(b.date || "9"))),
+      () => setListe([])
+    );
+  }, [clubId]);
+  return liste;
+}
+
+const propreIndemnise = (c) => {
+  const { id, ...reste } = c;
+  return { ...CONCOURS_INDEMNISE_VIDE, ...reste, updatedAt: serverTimestamp() };
+};
+export const ajouterConcoursIndemnise = (clubId, c) =>
+  addDoc(collection(db, "clubsGestion", clubId, "concoursIndemnises"), { ...propreIndemnise(c), createdAt: serverTimestamp() });
+export const enregistrerConcoursIndemnise = (clubId, c) => setDoc(doc(db, "clubsGestion", clubId, "concoursIndemnises", c.id), propreIndemnise(c));
+export const supprimerConcoursIndemnise = (clubId, id) => deleteDoc(doc(db, "clubsGestion", clubId, "concoursIndemnises", id));
+
+// Équipe volontaire : joueurs (licenciés du club ou noms libres), retenue ou non, indemnité versée
+export const nouvelleEquipe = (joueurs) => ({ id: nouvelId(), joueurs, statut: "volontaire", indemnisee: false });
+export const nomJoueurEquipe = (j, licenciesParId) => {
+  const l = j.licencieId && licenciesParId[j.licencieId];
+  return l ? `${l.prenom} ${l.nom}`.trim() : j.nom;
+};
